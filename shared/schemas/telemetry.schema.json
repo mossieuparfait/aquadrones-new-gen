@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aquadrones/schemas/telemetry.schema.json",
+  "title": "Trame de télémétrie",
+  "description": "État de santé d'un drone, publié vers la GCS (MQTT). N'intervient pas dans la boucle de contrôle.",
+  "type": "object",
+  "required": ["drone_id", "t_gps", "confidence", "action", "armed"],
+  "properties": {
+    "drone_id": { "type": "string" },
+    "t_gps": { "type": "number" },
+    "x": { "type": "number" },
+    "y": { "type": "number" },
+    "heading_deg": { "type": "number" },
+    "confidence": { "enum": ["nominal", "degraded", "dead_reckoning", "no_trust"] },
+    "action": { "enum": ["follow_full", "follow_slow", "hold", "controlled_stop", "rth"] },
+    "rtk_status": { "type": "string", "description": "ex. rtk_fixed | rtk_float | no_fix" },
+    "battery_pct": { "type": "number" },
+    "armed": { "type": "boolean" },
+    "rejected_sources": {
+      "type": "array",
+      "description": "Sources déclassées par la fusion (diagnostic spoof/jamming).",
+      "items": { "type": "string" }
+    }
+  }
+}

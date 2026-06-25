@@ -1,0 +1,7 @@
+# Normalise les fins de ligne en LF dans le dépôt (le companion tourne sous Linux).
+* text=auto eol=lf
+
+# Binaires éventuels (à compléter)
+*.png binary
+*.jpg binary
+*.bin binary

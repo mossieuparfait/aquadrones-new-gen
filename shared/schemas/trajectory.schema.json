@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aquadrones/schemas/trajectory.schema.json",
+  "title": "Trajectoire de drone",
+  "description": "Chorégraphie d'un drone : suite de points indexés sur le temps de show (relatif à T0), en repère LOCAL_ENU.",
+  "type": "object",
+  "required": ["drone_id", "frame", "waypoints"],
+  "properties": {
+    "drone_id": { "type": "string" },
+    "frame": { "const": "local_enu" },
+    "version": { "type": "string", "default": "1.0" },
+    "waypoints": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["t", "x", "y"],
+        "properties": {
+          "t": { "type": "number", "description": "Temps de show en s (relatif à T0), croissant" },
+          "x": { "type": "number", "description": "East (m) en LOCAL_ENU" },
+          "y": { "type": "number", "description": "North (m) en LOCAL_ENU" },
+          "heading_deg": { "type": "number", "description": "Cap vrai souhaité (optionnel)" }
+        }
+      }
+    }
+  }
+}

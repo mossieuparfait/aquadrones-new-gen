@@ -1,0 +1,24 @@
+[project]
+name = "aquadrones-companion"
+version = "0.1.0"
+description = "Couche show embarquée pour drones aquatiques (au-dessus d'ArduPilot)"
+requires-python = ">=3.10"
+dependencies = [
+    "pymavlink>=2.4",   # liaison MAVLink avec le flight controller
+    "pyyaml>=6.0",      # profils de site
+    "numpy>=1.24",      # interpolation trajectoire, géométrie repère local
+    "paho-mqtt>=1.6",   # télémétrie / e-stop vers la GCS
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0", "ruff>=0.1"]
+
+[project.scripts]
+aquadrones-companion = "aquadrones_companion.main:main"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["aquadrones_companion*"]

@@ -1,0 +1,60 @@
+# Profil de site — exemple (lac, emprise moyenne, berges accessibles, UWB actif).
+# Valide contre ../shared/schemas/site_profile.schema.json.
+# Même code companion partout ; seul ce fichier change d'un site à l'autre.
+
+site: "Lac de l'exemple — démo"
+
+emprise_m: { x: 80, y: 60 }
+
+# Point d'ancrage du repère LOCAL_ENU, relevé au RTK lors de la prépa.
+reference_origin:
+  lat: 45.700000
+  lon: 4.850000
+  alt_m: 170.0
+
+sources:
+  rtk:
+    actif: true
+    correction: "ntrip+radio"     # lien redondant obligatoire
+    double_antenne: true          # cap fiable indépendant du magnétomètre
+  uwb:
+    actif: true
+    anchors:                      # positions LOCAL_ENU géoréférencées, ancres surélevées
+      - { id: A1, x:  0.0, y:  0.0, z: 3.0 }
+      - { id: A2, x: 80.0, y:  0.0, z: 3.0 }
+      - { id: A3, x: 80.0, y: 60.0, z: 3.0 }
+      - { id: A4, x:  0.0, y: 60.0, z: 3.0 }
+  imu:
+    actif: true                   # toujours active
+  lidar:
+    actif: false                  # eau libre -> désactivé (réservé bassins fermés)
+
+# Profil radio régional (voir ../docs/comms.md). Ici : EU.
+radio:
+  region: EU
+  regime: eu_duty
+  rtcm:
+    band_mhz: 868.2          # sous-bande 868 (corrections, cadence à budgéter sous duty cycle)
+    power_mw: 25
+    duty_pct: 1
+  e_stop:
+    band_mhz: 869.525        # canal haute puissance 869,4-869,65 dédié à la sécurité
+    power_mw: 500
+    duty_pct: 10
+    heartbeat_period_ms: 200 # absence de battement > N périodes -> mise en sécurité autonome
+
+# Zone autorisée (polygone LOCAL_ENU). Geofence dur appliqué par la source la plus fiable.
+geofence_local_enu:
+  - [-5.0, -5.0]
+  - [85.0, -5.0]
+  - [85.0, 65.0]
+  - [-5.0, 65.0]
+
+politique_degradation:
+  max_dead_reckoning_s: 3.0
+  vitesse_degraded_ratio: 0.4
+  marge_separation_nominale_m: 2.0
+  marge_separation_degraded_m: 4.0
+  hysteresis_remontee_s: 2.0
+  action_no_trust: hold
+  action_estop: hold

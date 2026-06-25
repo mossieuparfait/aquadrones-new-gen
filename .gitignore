@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+
+# Node (GCS UI)
+node_modules/
+gcs/ui/dist/
+
+# Outils
+.pytest_cache/
+.ruff_cache/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Données de run (logs, captures télémétrie)
+*.log
+/runs/

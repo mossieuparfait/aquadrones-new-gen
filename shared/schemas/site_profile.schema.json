@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aquadrones/schemas/site_profile.schema.json",
+  "title": "Profil de site",
+  "description": "Décrit un site de show : ancrage du repère local, sources de position actives, ancres UWB géoréférencées, geofence, profil radio régional, politique de dégradation. Même code companion partout ; seul ce profil change.",
+  "type": "object",
+  "required": ["site", "reference_origin", "sources", "radio", "geofence_local_enu", "politique_degradation"],
+  "properties": {
+    "site": { "type": "string" },
+    "emprise_m": {
+      "type": "object",
+      "properties": { "x": { "type": "number" }, "y": { "type": "number" } }
+    },
+    "reference_origin": {
+      "type": "object",
+      "description": "Point d'ancrage du repère LOCAL_ENU, géoréférencé au RTK lors de la prépa.",
+      "required": ["lat", "lon"],
+      "properties": {
+        "lat": { "type": "number" },
+        "lon": { "type": "number" },
+        "alt_m": { "type": "number" }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "description": "Providers de position actifs pour ce site.",
+      "properties": {
+        "rtk": {
+          "type": "object",
+          "properties": {
+            "actif": { "type": "boolean" },
+            "correction": { "type": "string", "description": "ex. 'ntrip+radio'" },
+            "double_antenne": { "type": "boolean" }
+          }
+        },
+        "uwb": {
+          "type": "object",
+          "properties": {
+            "actif": { "type": "boolean" },
+            "anchors": {
+              "type": "array",
+              "description": "Ancres en LOCAL_ENU, géoréférencées au RTK.",
+              "items": {
+                "type": "object",
+                "required": ["id", "x", "y"],
+                "properties": {
+                  "id": { "type": "string" },
+                  "x": { "type": "number" },
+                  "y": { "type": "number" },
+                  "z": { "type": "number", "description": "hauteur ancre (m), surélevée anti-reflet" }
+                }
+              }
+            }
+          }
+        },
+        "imu": {
+          "type": "object",
+          "properties": { "actif": { "type": "boolean", "const": true } },
+          "description": "Toujours active."
+        },
+        "lidar": {
+          "type": "object",
+          "properties": {
+            "actif": { "type": "boolean" },
+            "type_site": { "enum": ["bassin_ferme"], "description": "LiDAR autorisé seulement en bassin fermé" }
+          }
+        }
+      }
+    },
+    "radio": {
+      "type": "object",
+      "description": "Profil radio régional (voir ../../docs/comms.md). Le sub-GHz n'est pas harmonisé : bande, puissance ET régime changent selon le pays. Un même matériel 863-928 MHz couvre toutes ces régions ; seule cette config change.",
+      "required": ["region", "regime"],
+      "properties": {
+        "region": {
+          "enum": ["EU", "US", "CA", "IN", "JP", "KR", "AU", "UAE", "OTHER"],
+          "description": "Pays/zone réglementaire du site."
+        },
+        "regime": {
+          "enum": ["eu_duty", "us_fhss", "jp_lbt", "licensed"],
+          "description": "Régime d'accès au canal. eu_duty=duty cycle ; us_fhss=saut de fréquence ; jp_lbt=écoute-avant-émission ; licensed=spectre licencié (ex. UAE)."
+        },
+        "rtcm": {
+          "type": "object",
+          "description": "Lien de diffusion des corrections RTCM (broadcast).",
+          "properties": {
+            "band_mhz": { "type": "number" },
+            "power_mw": { "type": "number" },
+            "duty_pct": { "type": "number", "description": "Plafond de duty cycle si regime=eu_duty" },
+            "fhss": { "type": "boolean", "description": "Saut de fréquence si regime=us_fhss" }
+          }
+        },
+        "e_stop": {
+          "type": "object",
+          "description": "Canal dédié au heartbeat e-stop (fonction vitale -> meilleur lien). EU: 869,4-869,65 / 500 mW / 10%. UAE: spectre licencié.",
+          "required": ["band_mhz", "power_mw"],
+          "properties": {
+            "band_mhz": { "type": "number" },
+            "power_mw": { "type": "number" },
+            "duty_pct": { "type": "number" },
+            "fhss": { "type": "boolean" },
+            "heartbeat_period_ms": { "type": "number", "description": "Cadence du battement ; absence > N périodes -> sécurité" }
+          }
+        }
+      }
+    },
+    "geofence_local_enu": {
+      "type": "array",
+      "description": "Polygone de la zone autorisée en LOCAL_ENU.",
+      "minItems": 3,
+      "items": {
+        "type": "array",
+        "items": { "type": "number" },
+        "minItems": 2,
+        "maxItems": 2
+      }
+    },
+    "politique_degradation": {
+      "type": "object",
+      "properties": {
+        "max_dead_reckoning_s": { "type": "number" },
+        "vitesse_degraded_ratio": { "type": "number" },
+        "marge_separation_nominale_m": { "type": "number" },
+        "marge_separation_degraded_m": { "type": "number" },
+        "hysteresis_remontee_s": { "type": "number" },
+        "action_no_trust": { "enum": ["hold", "drift", "rth"] },
+        "action_estop": { "enum": ["hold", "rth"] }
+      }
+    }
+  }
+}

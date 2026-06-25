@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aquadrones/schemas/messages.schema.json",
+  "title": "Messages du protocole GCS <-> drone (encodage JSON/IP)",
+  "description": "Messages du canal `command`, du heartbeat de sécurité et des messages montants (hors télémétrie, voir telemetry.schema.json). L'encodage binaire compact sub-GHz dérive des mêmes champs. Spec : ../../docs/protocol.md.",
+
+  "$defs": {
+    "drone_id": {
+      "type": "integer", "minimum": 0, "maximum": 254,
+      "description": "Identifiant de drone (0..254)."
+    },
+    "target": {
+      "type": "integer", "minimum": 0, "maximum": 255,
+      "description": "drone_id cible, ou 255 = broadcast."
+    },
+    "envelope": {
+      "type": "object",
+      "required": ["ver", "type", "t_gps_ms"],
+      "properties": {
+        "ver": { "type": "integer", "default": 1, "description": "Version du protocole." },
+        "type": { "type": "string", "description": "Type de message (discriminant)." },
+        "t_gps_ms": {
+          "type": "integer",
+          "description": "Temps GPS (ms depuis l'époque GPS). Sert de fraîcheur + anti-rejeu."
+        },
+        "mac": {
+          "type": "string",
+          "description": "HMAC-SHA256 tronqué (hex), clé de flotte. Obligatoire pour command & heartbeat."
+        }
+      }
+    },
+
+    "command": {
+      "type": "object",
+      "description": "Canal `command` (descendant). Authentifié (mac + fraîcheur), idempotent.",
+      "allOf": [
+        { "$ref": "#/$defs/envelope" },
+        { "if": { "properties": { "type": { "const": "SET_T0" } } },
+          "then": { "required": ["t0_gps_ms"] } },
+        { "if": { "properties": { "type": { "const": "SET_MODE" } } },
+          "then": { "required": ["mode"] } }
+      ],
+      "required": ["type", "target", "mac"],
+      "properties": {
+        "ver": { "type": "integer" },
+        "type": { "enum": ["ARM", "DISARM", "SET_T0", "SET_MODE", "RTH", "ABORT"] },
+        "t_gps_ms": { "type": "integer" },
+        "mac": { "type": "string" },
+        "target": { "$ref": "#/$defs/target" },
+        "t0_gps_ms": { "type": "integer", "description": "Instant absolu de démarrage (si SET_T0)." },
+        "mode": { "enum": ["GUIDED", "HOLD", "MANUAL"], "description": "Mode FC (si SET_MODE)." }
+      }
+    },
+
+    "heartbeat": {
+      "type": "object",
+      "description": "SAFETY_HEARTBEAT (descendant, broadcast, sub-GHz dédié, 5-10 Hz).",
+      "allOf": [ { "$ref": "#/$defs/envelope" } ],
+      "required": ["type", "target", "permit", "show_state", "mac"],
+      "properties": {
+        "ver": { "type": "integer" },
+        "type": { "const": "SAFETY_HEARTBEAT" },
+        "t_gps_ms": { "type": "integer" },
+        "mac": { "type": "string" },
+        "target": { "const": 255, "description": "Toujours broadcast." },
+        "permit": { "enum": ["RUN", "HOLD", "STOP"], "description": "Autorisation d'exécution." },
+        "show_state": { "enum": ["IDLE", "ARMED", "COUNTDOWN", "RUNNING", "ENDED"] }
+      }
+    },
+
+    "mission_push": {
+      "type": "object",
+      "description": "MISSION_PUSH (descendant, pré-show, bulk). La trajectoire suit trajectory.schema.json. Transport typiquement HTTP ; ce message porte la métadonnée + checksum.",
+      "allOf": [ { "$ref": "#/$defs/envelope" } ],
+      "required": ["type", "target", "trajectory_ref", "checksum"],
+      "properties": {
+        "ver": { "type": "integer" },
+        "type": { "const": "MISSION_PUSH" },
+        "t_gps_ms": { "type": "integer" },
+        "mac": { "type": "string" },
+        "target": { "$ref": "#/$defs/target" },
+        "trajectory_ref": { "type": "string", "description": "URL/chemin de la trajectoire (ou inline)." },
+        "checksum": { "type": "string", "description": "SHA-256 hex de la trajectoire attendue." }
+      }
+    },
+
+    "preflight_status": {
+      "type": "object",
+      "description": "PREFLIGHT_STATUS (montant). Alimente le gate pré-flight de la GCS.",
+      "allOf": [ { "$ref": "#/$defs/envelope" } ],
+      "required": ["type", "drone_id", "items"],
+      "properties": {
+        "ver": { "type": "integer" },
+        "type": { "const": "PREFLIGHT_STATUS" },
+        "t_gps_ms": { "type": "integer" },
+        "drone_id": { "$ref": "#/$defs/drone_id" },
+        "items": {
+          "type": "object",
+          "properties": {
+            "mission_ok": { "type": "boolean" },
+            "rtk_fix": { "type": "boolean" },
+            "clock_synced": { "type": "boolean" },
+            "at_start": { "type": "boolean" },
+            "battery_ok": { "type": "boolean" }
+          }
+        }
+      }
+    },
+
+    "mission_ack": {
+      "type": "object",
+      "description": "MISSION_ACK (montant). Confirme la réception/validation de la trajectoire.",
+      "allOf": [ { "$ref": "#/$defs/envelope" } ],
+      "required": ["type", "drone_id", "checksum", "accepted"],
+      "properties": {
+        "ver": { "type": "integer" },
+        "type": { "const": "MISSION_ACK" },
+        "t_gps_ms": { "type": "integer" },
+        "drone_id": { "$ref": "#/$defs/drone_id" },
+        "checksum": { "type": "string", "description": "SHA-256 hex de la trajectoire reçue." },
+        "accepted": { "type": "boolean" },
+        "reason": { "type": "string", "description": "Motif si rejetée (checksum, schéma, geofence...)." }
+      }
+    },
+
+    "event": {
+      "type": "object",
+      "description": "EVENT / ALERT (montant). Best-effort, répété quelques fois.",
+      "allOf": [ { "$ref": "#/$defs/envelope" } ],
+      "required": ["type", "drone_id", "severity", "code"],
+      "properties": {
+        "ver": { "type": "integer" },
+        "type": { "const": "EVENT" },
+        "t_gps_ms": { "type": "integer" },
+        "drone_id": { "$ref": "#/$defs/drone_id" },
+        "severity": { "enum": ["info", "warning", "critical"] },
+        "code": {
+          "enum": ["geofence_breach", "spoof_detected", "source_rejected", "battery_low", "bearer_lost", "no_trust", "clock_lost"]
+        },
+        "detail": { "type": "string" }
+      }
+    }
+  },
+
+  "oneOf": [
+    { "$ref": "#/$defs/command" },
+    { "$ref": "#/$defs/heartbeat" },
+    { "$ref": "#/$defs/mission_push" },
+    { "$ref": "#/$defs/preflight_status" },
+    { "$ref": "#/$defs/mission_ack" },
+    { "$ref": "#/$defs/event" }
+  ]
+}
